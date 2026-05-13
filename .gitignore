@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+
+build/
+dist/
+
+venv/
+.env/
+
+keylog.txt
+detections.txt
+
+*.spec

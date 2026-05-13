@@ -1,0 +1,6 @@
+pynput
+pywin32
+SpeechRecognition
+sounddevice
+numpy
+psutil
