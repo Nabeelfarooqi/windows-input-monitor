@@ -2,7 +2,7 @@
 # Keylogger Detector - Educational Cybersecurity Project
 # Scans running processes and startup registry for suspicious
 # keylogging activity. Auto-kills detected processes and
-# deletes the keylog file.
+# deletes all keylog files.
 # For educational purposes only. Run only on your own machine.
 # ============================================================
 
@@ -13,11 +13,16 @@ import winreg        # Windows registry access
 from datetime import datetime  # For timestamps
 
 # --- Config ---
-SUSPICIOUS_SCRIPTS = ["keylogger.py", "keylogger.exe"]         # Known malicious script/exe names
-SUSPICIOUS_KEYWORDS = ["pynput", "keylog", "keyboard listener"] # Keywords found in keylogger commands
-DETECTION_LOG = "detections.txt"                               # File to save detections
-LOG_TO_DELETE = r"C:\Users\nabee\keylogger-project\keylog.txt" # Keylog file to delete on detection
-SCAN_INTERVAL = 10                                             # Seconds between scans
+SUSPICIOUS_SCRIPTS = ["keylogger.py", "keylogger.exe"]
+SUSPICIOUS_KEYWORDS = ["pynput", "keylog", "keyboard listener"]
+DETECTION_LOG = "detections.txt"
+SCAN_INTERVAL = 10
+
+# All possible locations where keylog.txt could be saved
+LOGS_TO_DELETE = [
+    r"C:\Users\nabee\keylogger-project\keylog.txt",
+    r"C:\Users\nabee\keylogger-project\dist\keylog.txt"
+]
 
 def write_detection(message):
     """Logs a detection event to the detections file with a timestamp."""
@@ -26,7 +31,7 @@ def write_detection(message):
         f.write(f"[{timestamp}] {message}\n")
 
 def kill_process(pid, name):
-    """Forcefully kills a process by PID, then deletes the keylog file."""
+    """Forcefully kills a process by PID, then deletes all keylog files."""
     try:
         proc = psutil.Process(pid)
         proc.kill()
@@ -34,13 +39,11 @@ def kill_process(pid, name):
         print(msg)
         write_detection(msg)
 
-        # Delete the keylog file if it exists
-        if os.path.exists(LOG_TO_DELETE):
-            os.remove(LOG_TO_DELETE)
-            print(f"[✓] Deleted {LOG_TO_DELETE}")
-            write_detection(f"Deleted {LOG_TO_DELETE}")
-        else:
-            print(f"[i] No keylog file found to delete.")
+        for log_path in LOGS_TO_DELETE:
+            if os.path.exists(log_path):
+                os.remove(log_path)
+                print(f"[✓] Deleted {log_path}")
+                write_detection(f"Deleted {log_path}")
 
     except Exception as e:
         print(f"[x] Could not kill {name}: {e}")
@@ -55,28 +58,23 @@ def scan_processes():
 
     for proc in psutil.process_iter(['pid', 'name', 'cmdline']):
         try:
-            # Join command line args into a single searchable string
             cmdline = " ".join(proc.info['cmdline'] or []).lower()
 
             for keyword in SUSPICIOUS_SCRIPTS + SUSPICIOUS_KEYWORDS:
                 if keyword.lower() in cmdline:
-                    # Log and display the suspicious process
                     msg = f"SUSPICIOUS PROCESS DETECTED | PID: {proc.info['pid']} | Name: {proc.info['name']} | Command: {cmdline}"
                     print(f"[!] SUSPICIOUS PROCESS DETECTED")
                     print(f"    PID:     {proc.info['pid']}")
                     print(f"    Name:    {proc.info['name']}")
                     print(f"    Command: {cmdline}")
                     write_detection(msg)
-
-                    # Auto-kill without prompting
                     kill_process(proc.info['pid'], proc.info['name'])
-
                     print()
                     found = True
-                    break  # Move to next process after first keyword match
+                    break
 
         except (psutil.NoSuchProcess, psutil.AccessDenied):
-            pass  # Process ended or access denied — skip it
+            pass
 
     if not found:
         print("[✓] No suspicious processes found.")
@@ -108,7 +106,7 @@ def scan_registry():
                         found = True
                 i += 1
             except OSError:
-                break  # No more registry entries to read
+                break
 
         winreg.CloseKey(key)
 
